@@ -1,0 +1,6 @@
+cli-agent-score  3 CLI(s) checked
+CLI               Score Grade  Missing
+--------------------------------------------------------------
+git                  70     B  json_flag
+kubectl             100     A  nothing
+legacy-tool           0     F  help_ok, json_flag, version_ok, noninteractive
