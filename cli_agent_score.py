@@ -33,6 +33,14 @@ def render(specs):
         lines.append("%-16s %6d %5s  %s" % (s["name"], total, grade, missing))
     return "\n".join(lines)
 
+def render_markdown(specs):
+    lines = ["| CLI | Score | Grade | Missing |", "|---|---:|---|---|"]
+    for s in specs:
+        total, grade = score(s)
+        missing = ", ".join(k for k, _, _ in CHECKS if not s.get(k)) or "nothing"
+        lines.append(f"| {s['name']} | {total} | {grade} | {missing} |")
+    return "\n".join(lines)
+
 def probe(cmd):
     """Probe a real CLI. Returns a spec dict; missing binary -> all False."""
     spec = {"name": cmd, "help_ok": False, "json_flag": False,
@@ -44,7 +52,7 @@ def probe(cmd):
                            timeout=10, stdin=subprocess.DEVNULL)
         text = (h.stdout + h.stderr).lower()
         spec["help_ok"] = h.returncode == 0 and ("usage" in text or "options" in text)
-        spec["json_flag"] = "--json" in text or "--output" in text
+        spec["json_flag"] = any(flag in text for flag in ("--json", "--output", "--format", "-o json", "output format"))
         spec["noninteractive"] = True  # returned promptly with stdin closed
         v = subprocess.run([cmd, "--version"], capture_output=True, text=True,
                            timeout=10, stdin=subprocess.DEVNULL)
@@ -57,6 +65,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--demo", action="store_true", help="score bundled fixtures")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--markdown", action="store_true", help="emit a Markdown scorecard for PR comments")
+    ap.add_argument("--fail-under", type=int, default=50, help="exit 1 when any CLI scores below this (default 50)")
     ap.add_argument("commands", nargs="*", help="CLI names to probe")
     args = ap.parse_args(argv)
     if args.demo:
@@ -67,9 +77,11 @@ def main(argv=None):
         ap.print_usage(sys.stderr); return 2
     if args.json:
         print(json.dumps([dict(s, score=score(s)[0], grade=score(s)[1]) for s in specs], indent=2))
+    elif args.markdown:
+        print(render_markdown(specs))
     else:
         print(render(specs))
-    return 0 if all(score(s)[0] >= 50 for s in specs) else 1
+    return 0 if all(score(s)[0] >= args.fail_under for s in specs) else 1
 
 if __name__ == "__main__":
     sys.exit(main())

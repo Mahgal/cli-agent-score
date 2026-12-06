@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from cli_agent_score import score, render, probe, DEMO_SPECS, main
+from cli_agent_score import score, render, render_markdown, probe, DEMO_SPECS, main
 
 def test_perfect_score():
     s = {"name": "x", "help_ok": True, "json_flag": True, "version_ok": True, "noninteractive": True}
@@ -33,3 +33,15 @@ def test_demo_exit_code():
 
 def test_no_args_exit_code():
     assert main([]) == 2
+
+def test_markdown_scorecard():
+    text = render_markdown(DEMO_SPECS)
+    assert text.startswith("| CLI | Score | Grade | Missing |")
+    assert "| kubectl | 100 | A | nothing |" in text
+
+def test_fail_under_threshold():
+    assert main(["--demo", "--fail-under", "0"]) == 0
+    assert main(["--demo", "--fail-under", "100"]) == 1
+
+def test_markdown_exit_code():
+    assert main(["--demo", "--markdown", "--fail-under", "0"]) == 0
